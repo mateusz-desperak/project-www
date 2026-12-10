@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.3.0] - 2026-12-10
+### Added
+- Add google clarity 
+
 ## [1.2.0] - 2026-11-17
 ### Added
 - Add schema.org optimization
