@@ -61,6 +61,22 @@ try {
 		PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
 	]);
 
+
+$checkStmt = $pdo->prepare(
+		"SELECT 1 FROM reservations
+		 WHERE reservation_date = ? AND reservation_time = ? AND table_type = ?
+		 LIMIT 1"
+	);
+	$checkStmt->execute([$date, $time, $tableType]);
+
+	if ($checkStmt->fetchColumn()) {
+		http_response_code(409);
+		echo "<h1>Termin zajęty</h1>";
+		echo "<p>Wybrany stolik jest już zarezerwowany w tym terminie. Wybierz inną godzinę lub rodzaj stolika.</p>";
+		echo "<p><a href='javascript:history.back()'>Wróć do formularza</a></p>";
+		exit;
+	}
+	
 	$stmt = $pdo->prepare(
 		"INSERT INTO reservations (name, email, reservation_date, reservation_time, guests, table_type, notes)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)"
@@ -71,6 +87,14 @@ try {
 	echo "<p>Rezerwacja została zapisana.</p>";
 	echo "<p><a href='reservation.html'>Wróć do formularza</a></p>";
 } catch (PDOException $exception) {
+	if (($exception->errorInfo[1] ?? null) === 1062) {
+		http_response_code(409);
+		echo "<h1>Termin zajęty</h1>";
+		echo "<p>Wybrany stolik został już zarezerwowany w tym terminie. Wybierz inną godzinę lub rodzaj stolika.</p>";
+		echo "<p><a href='javascript:history.back()'>Wróć do formularza</a></p>";
+		exit;
+	}
+
 	http_response_code(500);
 	echo "<h1>Błąd</h1>";
 	echo "<p>Nie udało się zapisać rezerwacji. Spróbuj ponownie później.</p>";

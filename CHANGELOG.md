@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.0] - 2026-12-21
+### Added
+- Add chatbot
+- Add cookies
+
 ## [1.3.0] - 2026-12-10
 ### Added
 - Add google clarity 
