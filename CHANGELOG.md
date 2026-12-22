@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.4.1] - 2026-12-22
+### Added
+- Add better validation
+
+### Fixed
+- Fix issues with css
+
 ## [1.4.0] - 2026-12-21
 ### Added
 - Add chatbot

@@ -35,7 +35,8 @@ if (!ctype_digit($guestsInput) || (int) $guestsInput < 1 || (int) $guestsInput >
 if (!in_array($tableType, ["window", "garden", "standard"], true)) {
 	$errors[] = "Wybierz prawidłowy rodzaj stolika.";
 }
-if (strlen($notes) > 2000) {
+$notesLength = function_exists("mb_strlen") ? mb_strlen($notes, "UTF-8") : strlen($notes);
+if ($notesLength > 2000) {
 	$errors[] = "Uwagi mogą mieć maksymalnie 2000 znaków.";
 }
 
@@ -56,43 +57,54 @@ $pass = "";
 $charset = "utf8mb4";
 $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
 
+$tableLimits = [
+	"standard" => 10,
+	"window"   => 4,
+	"garden"   => 4,
+];
+
+$timeForSql = $time . ":00";
+
 try {
 	$pdo = new PDO($dsn, $user, $pass, [
 		PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
 	]);
 
+	$pdo->beginTransaction();
 
-$checkStmt = $pdo->prepare(
-		"SELECT 1 FROM reservations
-		 WHERE reservation_date = ? AND reservation_time = ? AND table_type = ?
-		 LIMIT 1"
+	$countStmt = $pdo->prepare(
+		"SELECT COUNT(*) FROM reservations
+		 WHERE reservation_date = ?
+		   AND table_type = ?
+		   AND ABS(TIME_TO_SEC(TIMEDIFF(reservation_time, ?))) < 5400
+		 FOR UPDATE"
 	);
-	$checkStmt->execute([$date, $time, $tableType]);
+	$countStmt->execute([$date, $tableType, $timeForSql]);
+	$bookedCount = (int) $countStmt->fetchColumn();
 
-	if ($checkStmt->fetchColumn()) {
+	if ($bookedCount >= $tableLimits[$tableType]) {
+		$pdo->rollBack();
 		http_response_code(409);
-		echo "<h1>Termin zajęty</h1>";
-		echo "<p>Wybrany stolik jest już zarezerwowany w tym terminie. Wybierz inną godzinę lub rodzaj stolika.</p>";
+		echo "<h1>Brak wolnych stolików</h1>";
+		echo "<p>Wszystkie stoliki tego typu są zajęte w wybranym przedziale (1,5 godz.). Wybierz inną godzinę lub rodzaj stolika.</p>";
 		echo "<p><a href='javascript:history.back()'>Wróć do formularza</a></p>";
 		exit;
 	}
-	
+
 	$stmt = $pdo->prepare(
 		"INSERT INTO reservations (name, email, reservation_date, reservation_time, guests, table_type, notes)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)"
 	);
-	$stmt->execute([$name, $email, $date, $time, (int) $guestsInput, $tableType, $notes]);
+	$stmt->execute([$name, $email, $date, $timeForSql, (int) $guestsInput, $tableType, $notes]);
+
+	$pdo->commit();
 
 	echo "<h1>Gotowe!</h1>";
 	echo "<p>Rezerwacja została zapisana.</p>";
 	echo "<p><a href='reservation.html'>Wróć do formularza</a></p>";
 } catch (PDOException $exception) {
-	if (($exception->errorInfo[1] ?? null) === 1062) {
-		http_response_code(409);
-		echo "<h1>Termin zajęty</h1>";
-		echo "<p>Wybrany stolik został już zarezerwowany w tym terminie. Wybierz inną godzinę lub rodzaj stolika.</p>";
-		echo "<p><a href='javascript:history.back()'>Wróć do formularza</a></p>";
-		exit;
+	if (isset($pdo) && $pdo->inTransaction()) {
+		$pdo->rollBack();
 	}
 
 	http_response_code(500);
