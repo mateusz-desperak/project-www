@@ -20,23 +20,3 @@ function initFAQ() {
         });
     }
 }
-
-function initFilters() {
-    const buttons = document.querySelectorAll(".filter");
-    const cards = document.querySelectorAll(".card");
-    if (!buttons.length || !cards.length) return;
-
-    buttons.forEach((btn) => {
-        btn.addEventListener("click", () => {
-            const cat = btn.dataset.category;
-            cards.forEach((card) => {
-                const cardCat = card.dataset.category;
-                if (cat === "all" || cardCat === cat) {
-                    card.classList.remove("hidden");
-                } else {
-                    card.classList.add("hidden");
-                }
-            });
-        });
-    });
-}
